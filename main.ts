@@ -21,10 +21,24 @@ mkdirSync(outputDir, { recursive: true });
 const outPath = join(outputDir, "entry.txt");
 writeFileSync(outPath, ENTRY, "utf8");
 
-// Read back and verify byte-for-byte.
-const readBack = readFileSync(outPath, "utf8");
-if (readBack !== ENTRY) {
-  console.error("read-back mismatch: entry.txt does not match the entry");
+// Read back and verify byte-for-byte: compare raw bytes, not strings,
+// so a re-encoding that looks equal as text cannot pass silently.
+const expectedBytes = Buffer.from(ENTRY, "utf8");
+const actualBytes = readFileSync(outPath);
+if (!actualBytes.equals(expectedBytes)) {
+  console.error("read-back mismatch: entry.txt bytes do not match the entry");
+  process.exit(1);
+}
+// Extra integrity checks on the written bytes: exact byte length,
+// single line, and no trailing newline or other hidden bytes.
+if (actualBytes.length !== ENTRY.length) {
+  console.error(
+    `read-back length mismatch: ${actualBytes.length} bytes, expected ${ENTRY.length}`
+  );
+  process.exit(1);
+}
+if (actualBytes.includes(0x0a) || actualBytes.includes(0x0d)) {
+  console.error("read-back contains a newline byte");
   process.exit(1);
 }
 
